@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nexus - Login</title>
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="stylesheet" href="https://pyscript.net/latest/pyscript.css">
+  <script defer src="https://pyscript.net/latest/pyscript.js"></script>
+  </head>
+<body>
+  <div class="min-h-screen flex flex-col">
+    <header class="header-brand text-white px-6 py-5">
+      <div class="max-w-5xl mx-auto flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span aria-hidden="true" class="inline-flex">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M3 8l4-5h10l4 5-9 13L3 8z" stroke="white" stroke-width="1.5" fill="rgba(255,255,255,0.15)"/>
+              <path d="M3 8h18" stroke="white" stroke-width="1.2" opacity=".8"/>
+              <path d="M7 3l5 18M17 3l-5 18" stroke="white" stroke-width="1.2" opacity=".6"/>
+            </svg>
+          </span>
+          <span class="font-bold text-xl">Nexus</span>
+        </div>
+        <span class="hidden md:inline text-sm opacity-90">Plataforma corporativa</span>
+      </div>
+    </header>
+
+    <main class="flex-1 flex items-center justify-center px-4">
+      <div class="card w-full max-w-md p-6">
+        <div class="mb-2 flex items-center gap-2">
+          <span class="chip">Acesso</span>
+        </div>
+        <h2 class="heading" style="margin-top: 0;">Entrar na plataforma</h2>
+        <form id="login-form">
+          <div class="input-group">
+            <label class="input-label">Usuário</label>
+            <input class="input" placeholder="Seu usuário" required />
+          </div>
+          <div class="input-group">
+            <label class="input-label">Senha</label>
+            <input type="password" class="input" placeholder="Sua senha" required />
+          </div>
+          <button class="btn-brand w-full" type="submit">Entrar</button>
+        </form>
+        <p class="text-muted" style="margin-top: .75rem; font-size:.875rem;">Use suas credenciais para continuar.</p>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // Fallback de login se PyScript não carregar
+    (function(){
+      setTimeout(function(){
+        if (!window.pyodide && !window.pyscript) {
+          var form = document.getElementById('login-form');
+          if (form) form.addEventListener('submit', function(evt){ evt.preventDefault(); try{ localStorage.setItem('nexus_logged_in','true'); }catch(e){} window.location.href='index.html'; });
+        }
+      }, 800);
+    })();
+  </script>
+
+  <py-script>
+from js import document, window, localStorage
+
+def on_submit(evt):
+    evt.preventDefault()
+    try:
+        localStorage.setItem('nexus_logged_in', 'true')
+    except Exception:
+        pass
+    window.location.href = 'index.html'
+
+form = document.getElementById('login-form')
+if form:
+    form.addEventListener('submit', on_submit)
+  </py-script>
+</body>
+</html>

@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus - Sistema Integrado</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://pyscript.net/latest/pyscript.css">
+    <script defer src="https://pyscript.net/latest/pyscript.js"></script>
+</head>
+<body>
+  <script>
+    // Guard de login: garante que usuários não autenticados vão ao login
+    try {
+      if (localStorage.getItem('nexus_logged_in') !== 'true') {
+        window.location.replace('login.html');
+      }
+    } catch (e) {}
+  </script>
+  <div class="min-h-screen w-full">
+    <div class="flex">
+      <!-- Sidebar -->
+      <aside id="sidebar" class="w-72 h-screen flex flex-col text-white sidebar-brand">
+        <div class="flex items-center justify-between p-4">
+          <div class="flex items-center gap-2">
+            <span aria-hidden="true" class="inline-flex">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M3 8l4-5h10l4 5-9 13L3 8z" stroke="white" stroke-width="1.5" fill="rgba(255,255,255,0.15)"/>
+                <path d="M3 8h18" stroke="white" stroke-width="1.2" opacity=".8"/>
+                <path d="M7 3l5 18M17 3l-5 18" stroke="white" stroke-width="1.2" opacity=".6"/>
+              </svg>
+            </span>
+            <span class="font-bold text-lg label">Nexus</span>
+          </div>
+          <button id="sidebar-toggle" class="btn-ghost" type="button">&lt;&gt;</button>
+        </div>
+        <div class="flex-1 p-4">
+          <div class="flex flex-col items-center">
+            <img src="https://via.placeholder.com/40" alt="Avatar" class="rounded-full w-10 h-10 mb-2" />
+            <div class="font-semibold">Nome de Guerra</div>
+            <div class="text-xs opacity-90">IF: 123456</div>
+            <div class="mt-2 chip">Perfil Profissional</div>
+          </div>
+          <nav class="mt-8 flex flex-col gap-2">
+            <button id="nav-organograma" class="nav-item nav-item-active">
+              <span class="nav-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 3l9 7-9 7-9-7 9-7z" stroke="white" stroke-width="1.5"/></svg>
+              </span>
+              <span class="label">Organograma</span>
+            </button>
+            <div class="mt-6 mb-1 px-1 text-xs uppercase tracking-wide text-white opacity-80">Minhas rotinas</div>
+            <button class="nav-item" id="nav-cadastrar-militar" data-testid="cad-militar-btn">
+              <span class="nav-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 5v14M5 12h14" stroke="white" stroke-width="1.8" stroke-linecap="round"/></svg>
+              </span>
+              <span class="label">Cadastrar Militar</span>
+            </button>
+          </nav>
+        </div>
+      </aside>
+
+      <!-- Main -->
+      <main class="flex-1">
+        <header class="header-brand text-white p-4 flex flex-col md:flex-row md:items-center md:justify-between rounded-b-2xl shadow">
+          <div class="flex items-center gap-2">
+            <span aria-hidden="true" class="inline-flex">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M3 8l4-5h10l4 5-9 13L3 8z" stroke="white" stroke-width="1.5" fill="rgba(255,255,255,0.1)"/>
+              </svg>
+            </span>
+            <div class="font-bold text-xl">Organograma - 22º BPM</div>
+            <div class="ml-3 chip">Resumo</div>
+          </div>
+          <div class="flex gap-2 mt-2 md:mt-0 items-center">
+            <div class="flex items-center bg-white rounded-lg px-2 py-1">
+              <span class="text-nexus-amethyst" aria-hidden="true" style="display: inline-flex;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M20 20l-3-3" stroke="currentColor" stroke-width="1.5"/></svg>
+              </span>
+              <input id="search-input" class="input text-black ml-2" placeholder="Buscar..." />
+            </div>
+            <button id="btn-logout" class="bg-white text-nexus-amethyst px-3 py-2 rounded font-semibold shadow">Sair</button>
+          </div>
+        </header>
+        <div class="p-6 max-w-6xl mx-auto">
+          <div class="card p-6">
+            <div id="org-container" class="org-chart">Carregando organograma...</div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      function initials(name){
+        if(!name) return '?';
+        var parts = name.trim().split(/\s+/).filter(Boolean);
+        if(parts.length===0) return '?';
+        if(parts.length===1) return parts[0].slice(0,2).toUpperCase();
+        return (parts[0][0] + parts[parts.length-1][0]).toUpperCase();
+      }
+      function avatar(nome, fotoUrl, size, status){
+        size = size||56;
+        var ring = '';
+        if(status==='indisponivel') ring=' ring-2 ring-amber-500';
+        else if(status==='respondendo') ring=' ring-2 ring-blue-500';
+        else if(status==='vaga') ring=' ring-2 ring-gray-300';
+        var base = 'rounded-full shadow border-2 border-white overflow-hidden bg-gray-200 flex items-center justify-center text-gray-700 font-semibold'+ring;
+        var style = 'width:'+size+'px; height:'+size+'px;';
+        if(fotoUrl){
+          return '<img src="'+fotoUrl+'" alt="'+nome+'" aria-label="'+nome+'" class="'+base+'" style="'+style+' object-fit:cover;" />';
+        }
+        var ini = initials(nome);
+        var font = size>=64 ? 'text-lg' : 'text-base';
+        return '<div class="'+base+' '+font+'" style="'+style+'" aria-label="'+nome+'" data-testid="card-chefe-avatar">'+ini+'</div>';
+      }
+      function badge(tipo, texto){
+        var cls='bg-gray-100 text-gray-600', txt=texto||'Vaga';
+        if(tipo==='respondendo'){ cls='bg-blue-100 text-blue-700'; txt=texto||'Respondendo'; }
+        else if(tipo==='indisponivel'){ cls='bg-amber-100 text-amber-700'; txt=texto||'Indisponível'; }
+        return '<span class="'+cls+' text-xs px-2 py-0.5 rounded-full w-fit">'+txt+'</span>';
+      }
+      function card(tipo, titulo, chefes, testid, hash){
+        var bg = (tipo==='batalhao') ? '#1f1340' : '#2b2b2b';
+        var cols = (tipo==='batalhao') ? 'grid-cols-2' : 'grid-cols-1';
+        var items = chefes.map(function(c){
+          var nome = c.nome || 'Vaga';
+          var state = c.state || (c.nome ? 'ok' : 'vaga');
+          var av = avatar(nome!=='Vaga'?nome:c.cargo, c.fotoUrl||'', 56, state);
+          var b='';
+          if(state==='respondendo') b = badge('respondendo', 'Resp: '+(c.respondendoPor||''));
+          else if(state==='indisponivel') b = badge('indisponivel', 'Indisponível');
+          else if(state==='vaga') b = badge('vaga', 'Vaga');
+          return (
+            '<div class="flex items-center gap-3">'+
+              av+
+              '<div>'+
+                '<div class="text-sm font-medium opacity-90">'+(c.cargo||'')+'</div>'+
+                '<div class="text-xs opacity-80">'+(c.graduacao||'')+'</div>'+
+                '<div class="text-sm mt-0.5">'+(nome||'Vaga')+'</div>'+
+                (b?'<div class="mt-1">'+b+'</div>':'')+
+              '</div>'+
+            '</div>'
+          );
+        }).join('');
+        var aria = titulo+' — '+chefes.map(function(c){return c.cargo||'';}).join(', ');
+        return '<div class="rounded-2xl shadow-lg cursor-pointer transition hover:opacity-95 px-5 py-4 text-white focus:outline-none focus:ring-2 focus:ring-purple-400" style="background:'+bg+';" role="button" tabindex="0" aria-label="'+aria+'" data-testid="'+testid+'" data-hash="'+hash+'">'+
+          '<div class="text-base font-semibold mb-3">'+titulo+'</div>'+
+          '<div class="grid '+cols+' gap-4">'+items+'</div>'+
+        '</div>';
+      }
+      function renderOrg(){
+        var dados = {
+          batalhao: { titulo: '22º BPM', chefes: [
+            { cargo: 'Comandante', graduacao: 'Ten Cel PM', nome: 'TC Fulano', state: 'ok' },
+            { cargo: 'Subcomandante', graduacao: 'Maj PM', nome: '', state: 'vaga' }
+          ]},
+          cias: [
+            { titulo: '1ª CIA', chefe: { cargo: 'Comandante da Cia', graduacao: 'Cap PM', nome: 'Cap A', state: 'ok' } },
+            { titulo: '2ª CIA', chefe: { cargo: 'Comandante da Cia', graduacao: 'Cap PM', nome: 'Cap B', state: 'respondendo', respondendoPor: '1º Ten B1' } },
+            { titulo: '3ª CIA', chefe: { cargo: 'Comandante da Cia', graduacao: 'Cap PM', nome: '', state: 'vaga' } }
+          ]
+        };
+        var top = card('batalhao', dados.batalhao.titulo, dados.batalhao.chefes, 'btl-card', '#batalhao');
+        var ciaCards = dados.cias.map(function(c, i){ return card('cia', c.titulo, [c.chefe], 'cia-card-'+(i+1), '#cia-'+(i+1)); }).join('');
+        var connectors = "<svg viewBox='0 0 960 140' xmlns='http://www.w3.org/2000/svg' class='w-full my-4'>"
+          +"<line x1='480' y1='10' x2='480' y2='70' stroke='#A27AD6' stroke-width='3' stroke-linecap='round' stroke-dasharray='6,6'/>"
+          +"<line x1='220' y1='70' x2='740' y2='70' stroke='#A27AD6' stroke-width='3' stroke-linecap='round' stroke-dasharray='6,6'/>"
+          +"<line x1='320' y1='70' x2='320' y2='130' stroke='#A27AD6' stroke-width='3' stroke-linecap='round' stroke-dasharray='6,6'/>"
+          +"<line x1='480' y1='70' x2='480' y2='130' stroke='#A27AD6' stroke-width='3' stroke-linecap='round' stroke-dasharray='6,6'/>"
+          +"<line x1='640' y1='70' x2='640' y2='130' stroke='#A27AD6' stroke-width='3' stroke-linecap='round' stroke-dasharray='6,6'/>"
+          +"</svg>";
+        var html = "<div class='org-chart'>"
+          +"<div class='flex justify-center mb-2'>"+top+"</div>"
+          +connectors
+          +"<div class='grid grid-cols-1 sm:grid-cols-3 gap-6'>"+ciaCards+"</div>"
+          +"</div>";
+        var el = document.getElementById('org-container');
+        if (el) el.innerHTML = html;
+      }
+      function addCardHandlers(){
+        ['btl-card','cia-card-1','cia-card-2','cia-card-3'].forEach(function(id){
+          var el = document.querySelector('[data-testid="'+id+'"]');
+          if(!el) return;
+          function onClick(){
+            var h = el.getAttribute('data-hash');
+            if(!h) return;
+            window.location.hash = h;
+            if (h.indexOf('#batalhao')===0 && typeof renderBatalhao==='function') renderBatalhao();
+            if (h.indexOf('#cia-1')===0 && typeof renderCia1==='function') renderCia1();
+          }
+          el.addEventListener('click', onClick);
+          el.addEventListener('keydown', function(evt){ if(evt.key==='Enter' || evt.key===' '){ evt.preventDefault(); onClick(); }});
+        });
+      }
+      function slot(graduacao, ocupante){
+        ocupante = ocupante||{}; var nome = ocupante.nome||'Vaga';
+        var status = (nome==='Vaga')?'vaga':(ocupante.disponivel===false && ocupante.respondendo? 'indisponivel':'ok');
+        var b = '';
+        if(status==='vaga') b = badge('vaga','Vaga');
+        else if(status==='indisponivel' && ocupante.respondendo) b = badge('respondendo','Resp: '+ocupante.respondendo);
+        var av = avatar(nome!=='Vaga'?nome:graduacao, '', 48, status);
+        return '<div class="flex items-center gap-2 p-2 rounded-lg border" style="border-color:#E5E7EB;">'
+          + av + '<div>'
+          + '<div class="text-xs opacity-80">'+graduacao+'</div>'
+          + '<div class="text-sm">'+nome+'</div>'
+          + (b?'<div class="mt-1">'+b+'</div>':'')
+          + '</div></div>';
+      }
+      function funcaoCard(titulo, slots){
+        return '<div class="bg-white rounded-xl shadow p-3">'
+          + '<div class="text-sm font-semibold mb-2">'+titulo+'</div>'
+          + '<div class="flex flex-col gap-2">'+ (slots.map(function(s){return slot(s.graduacao, s.ocupante);}).join('')) +'</div>'
+          + '</div>';
+      }
+      function secaoCard(nome, funcoes){
+        return '<div class="rounded-2xl shadow p-4" style="background: rgba(153,102,204,0.06); border: 1px solid rgba(153,102,204,0.18);">'
+          + '<div class="text-base font-semibold mb-3">'+nome+'</div>'
+          + '<div class="grid grid-cols-1 gap-3">'+ (funcoes.map(function(f){return funcaoCard(f.titulo, f.slots);}).join('')) +'</div>'
+          + '</div>';
+      }
+      function renderBatalhao(){
+        var dados = {
+          titulo:'22º BPM',
+          comando:{ comandante:[{graduacao:'Ten Cel PM'}], subcomandante:[{graduacao:'Maj PM'}] },
+          secoes:[
+            { nome:'P1', funcoes:[
+              { titulo:'Chefe', slots:[{graduacao:'Cap PM'}] },
+              { titulo:'Analista', slots:[{graduacao:'1º Ten PM'}] },
+              { titulo:'Subseção Justiça e Disciplina', slots:[{graduacao:'1º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'Sd PM'}] },
+              { titulo:'Comunicação Social', slots:[{graduacao:'2º Sgt PM'},{graduacao:'Sd PM'}] },
+              { titulo:'Auxiliares', slots:[{graduacao:'1º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'}] }
+            ]},
+            { nome:'P2', funcoes:[
+              { titulo:'Chefe', slots:[{graduacao:'Cap PM'}] },
+              { titulo:'Auxiliares', slots:[{graduacao:'1º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'2º Sgt PM'},
+                {graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'}] }
+            ]},
+            { nome:'P3', funcoes:[
+              { titulo:'Chefe', slots:[{graduacao:'Cap PM'}] },
+              { titulo:'Subseção Controle Operacional', slots:[{graduacao:'Sd PM'},{graduacao:'Sd PM'}] },
+              { titulo:'Auxiliares', slots:[{graduacao:'1º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'Sd PM'}] }
+            ]},
+            { nome:'P4', funcoes:[
+              { titulo:'Chefe', slots:[{graduacao:'Cap PM'}] },
+              { titulo:'Auxiliares', slots:[{graduacao:'1º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'}] }
+            ]}
+          ]
+        };
+        var top = card('batalhao', dados.titulo, [
+          { cargo:'Comandante', graduacao:'Ten Cel PM', nome:'' },
+          { cargo:'Subcomandante', graduacao:'Maj PM', nome:'' }
+        ], 'btl-card', '#batalhao');
+        var connectors = "<svg viewBox='0 0 960 80' xmlns='http://www.w3.org/2000/svg' class='w-full my-2'>"
+          +"<line x1='480' y1='10' x2='480' y2='70' stroke='#9966CC' stroke-width='2' stroke-linecap='round' stroke-dasharray='6,6'/>"
+          +"</svg>";
+        var secoes = dados.secoes.map(function(s){ return secaoCard(s.nome, s.funcoes); }).join('');
+        var html = "<div class='org-chart'>"
+          +"<div class='flex justify-center mb-2'>"+top+"</div>"
+          +connectors
+          +"<div class='grid grid-cols-1 md:grid-cols-2 gap-6'>"+secoes+"</div>"
+          +"</div>";
+        var el = document.getElementById('org-container'); if(el) el.innerHTML = html;
+        addCardHandlers();
+      }
+      function renderCia1(){
+        var dados = {
+          titulo:'1ª Companhia',
+          comando:{ chefe:[{graduacao:'Cap PM'}] },
+          secaoComando:{
+            nome:'Seção de Comando',
+            funcoes:[
+              { titulo:'Escalante', slots:[{graduacao:'2º Sgt PM'},{graduacao:'Sd PM'}] },
+              { titulo:'C1',        slots:[{graduacao:'2º Sgt PM'},{graduacao:'Sd PM'}] },
+              { titulo:'C3',        slots:[{graduacao:'2º Sgt PM'},{graduacao:'Sd PM'}] },
+              { titulo:'C4',        slots:[{graduacao:'2º Sgt PM'},{graduacao:'Sd PM'}] }
+            ]
+          },
+          pelotoes:[
+            { nome:'1º Pelotão — Sede', funcoes:[
+              { titulo:'Comandante do Pelotão', slots:[{graduacao:'1º Ten PM'}] },
+              { titulo:'GPM 1 — Sede', slots:[{graduacao:'1º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'}] },
+              { titulo:'GPM 2 — Sede', slots:[{graduacao:'1º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'}] },
+              { titulo:'GPM 3 — Sede', slots:[{graduacao:'1º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'}] },
+              { titulo:'GPM 4 — Sede — Motos', slots:[{graduacao:'1º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'}] }
+            ]},
+            { nome:'2º Pelotão — Sede', funcoes:[
+              { titulo:'Comandante do Pelotão', slots:[{graduacao:'1º Ten PM'}] },
+              { titulo:'1º GPM — Sede', slots:[{graduacao:'1º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'}] },
+              { titulo:'2º GPM — Sede', slots:[{graduacao:'1º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'}] },
+              { titulo:'3º GPM — Sede', slots:[{graduacao:'1º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'}] },
+              { titulo:'4º GPM — Sede', slots:[{graduacao:'1º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'3º Sgt PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'}] }
+            ]},
+            { nome:'3º Pelotão — Santa Clara do Sul', funcoes:[
+              { titulo:'Comandante do Pelotão', slots:[{graduacao:'1º Ten PM'}] },
+              { titulo:'1º GPM — Sede', slots:[{graduacao:'1º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'}] },
+              { titulo:'2º GPM — Canudos do Vale', slots:[{graduacao:'1º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'}] },
+              { titulo:'3º GPM — Forquetinha', slots:[{graduacao:'2º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'}] },
+              { titulo:'4º GPM — Sério', slots:[{graduacao:'1º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'}] }
+            ]},
+            { nome:'4º Pelotão — Cruzeiro do Sul', funcoes:[
+              { titulo:'Comandante do Pelotão', slots:[{graduacao:'1º Ten PM'}] },
+              { titulo:'1º GPM — Sede', slots:[{graduacao:'1º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'}] },
+              { titulo:'2º GPM — Sede', slots:[{graduacao:'2º Sgt PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'}] }
+            ]},
+            { nome:'5º Pelotão — Força Tática (Sede)', funcoes:[
+              { titulo:'Comandante da Força Tática', slots:[{graduacao:'1º Ten PM'}] },
+              { titulo:'1º GPM — Sede', slots:[{graduacao:'1º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'}] },
+              { titulo:'2º GPM — Sede', slots:[{graduacao:'1º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'}] },
+              { titulo:'3º GPM — Sede', slots:[{graduacao:'1º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'}] },
+              { titulo:'4º GPM — Sede', slots:[{graduacao:'1º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'2º Sgt PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'},{graduacao:'Sd PM'}] }
+            ]}
+          ]
+        };
+        var top = card('cia', dados.titulo, [{cargo:'Comandante da Cia', graduacao:'Cap PM', nome:''}], 'cia-card-1', '#cia-1');
+        var connectors = "<svg viewBox='0 0 960 80' xmlns='http://www.w3.org/2000/svg' class='w-full my-2'>"
+          +"<line x1='480' y1='10' x2='480' y2='70' stroke='#9966CC' stroke-width='2' stroke-linecap='round' stroke-dasharray='6,6'/>"
+          +"</svg>";
+        var secaoComandoBox = '<div class="shrink-0" style="min-width: 420px">'+secaoCard(dados.secaoComando.nome, dados.secaoComando.funcoes)+'</div>';
+        var pelotoesHtml = dados.pelotoes.map(function(p){ return '<div class="shrink-0" style="min-width: 420px">'+secaoCard(p.nome, p.funcoes)+'</div>'; }).join('');
+        var strip = "<div id='cia1-strip' class='w-full overflow-x-hidden pb-2'><div class='flex gap-6 px-4'>"+secaoComandoBox+pelotoesHtml+"</div></div>";
+        var html = "<style>@keyframes fadeScale{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:scale(1)}}</style>"
+          +"<div id='cia1-view' class='org-chart' style='animation:fadeScale .25s ease forwards'>"
+          +"<div class='flex justify-center mb-2'>"+top+"</div>"
+          +connectors
+          +strip
+          +"</div><div id='cia1-scrollbar' style='position:fixed; left:0; right:0; bottom:0; height:18px; overflow-x:auto; overflow-y:hidden; z-index:50;'><div id='cia1-scrollbar-inner' style='height:1px;'></div></div>";
+        var el = document.getElementById('org-container'); if(el) el.innerHTML = html;
+        addCardHandlers();
+        function adjustCiaScrollbar(){
+          var bar = document.getElementById('cia1-scrollbar');
+          var inner = document.getElementById('cia1-scrollbar-inner');
+          var view = document.getElementById('cia1-view');
+          var strip = document.getElementById('cia1-strip');
+          if (bar && inner && strip) {
+            var flexInner = strip.firstElementChild || strip;
+            var contentW = (flexInner.scrollWidth || strip.scrollWidth || 0);
+            var stripVW = strip.clientWidth || 0;
+            var barVW = bar.clientWidth || 0;
+            var target = contentW - stripVW + barVW;
+            if (target < contentW) target = contentW;
+            inner.style.width = (target + 2) + 'px';
+          }
+          if (bar && view) {
+            view.style.paddingBottom = ((bar.offsetHeight||0) + 8) + 'px';
+          }
+        }
+        function syncBars(){
+          var bar = document.getElementById('cia1-scrollbar');
+          var strip = document.getElementById('cia1-strip');
+          if (!bar || !strip) return;
+          bar.addEventListener('scroll', function(){ strip.scrollLeft = bar.scrollLeft; });
+          strip.addEventListener('scroll', function(){ bar.scrollLeft = strip.scrollLeft; });
+        }
+        adjustCiaScrollbar();
+        window.addEventListener('resize', adjustCiaScrollbar);
+        syncBars();
+      }
+
+      function renderCadastroMilitar(){
+        var draftKey = 'nexus:cadastro_militar:rascunho';
+        var draft = {};
+        try{ var raw=localStorage.getItem(draftKey); if(raw) draft=JSON.parse(raw)||{}; }catch(e){}
+
+        function saveDraft(){ try{ localStorage.setItem(draftKey, JSON.stringify(draft)); showToast('Rascunho salvo'); }catch(e){} }
+        var saveTimer; function queueSave(){ clearTimeout(saveTimer); saveTimer=setTimeout(function(){ try{ localStorage.setItem(draftKey, JSON.stringify(draft)); }catch(e){} },300); }
+        function set(obj,path,val){ var segs=path.split('.'); var ref=obj; for(var i=0;i<segs.length-1;i++){ var k=segs[i]; if(!ref[k]||typeof ref[k]!=='object') ref[k]={}; ref=ref[k]; } ref[segs[segs.length-1]]=val; }
+        function get(obj,path){ return path.split('.').reduce(function(r,k){ return (r&&r[k]!=null)?r[k]:undefined; }, obj); }
+        function toISO(br){ if(!br) return ''; var p=br.split('/'); if(p.length!==3) return ''; var d=p[0],m=p[1],a=p[2]; if(a.length===2){ a='20'+a;} return a+'-'+m.padStart(2,'0')+'-'+d.padStart(2,'0'); }
+        function calcIdade(iso){ if(!iso) return 0; var b=new Date(iso), n=new Date(); var id=n.getFullYear()-b.getFullYear(); var m=n.getMonth()-b.getMonth(); if(m<0||(m===0&&n.getDate()<b.getDate())) id--; return id; }
+        function toBR(iso){ if(!iso) return ''; var d=new Date(iso); if(isNaN(d)) return ''; return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear(); }
+        function faltamDias(iso){ if(!iso) return 9999; var hoje=new Date(), dt=new Date(iso); var ms=dt-hoje; return Math.ceil(ms/86400000); }
+        function validaCPF(cpf){ cpf=(cpf||'').replace(/\D/g,''); if(cpf.length!==11||/^(\d)\1+$/.test(cpf))return false; var s=0; for(var i=0;i<9;i++) s+=parseInt(cpf.charAt(i))*(10-i); var d1=(s*10)%11; if(d1===10) d1=0; if(d1!=parseInt(cpf.charAt(9))) return false; s=0; for(i=0;i<10;i++) s+=parseInt(cpf.charAt(i))*(11-i); var d2=(s*10)%11; if(d2===10) d2=0; return d2==parseInt(cpf.charAt(10)); }
+        function maskCPF(v){ v=v.replace(/\D/g,'').slice(0,11); return v.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2'); }
+        function maskCEP(v){ v=v.replace(/\D/g,'').slice(0,8); return v.replace(/(\d{5})(\d)/,'$1-$2'); }
+        function maskTelefone(v){ v=v.replace(/\D/g,'').slice(0,11); return v.replace(/(\d{2})(\d)/,'($1) $2').replace(/(\d{5})(\d{1,4})$/,'$1-$2'); }
+        function maskDateBR(v){ v=v.replace(/\D/g,'').slice(0,8); return v.replace(/(\d{2})(\d)/,'$1/$2').replace(/(\d{2})(\d)/,'$1/$2'); }
+        function calcTempoServico(inclISO){ if(!inclISO) return {anos:0,meses:0,dias:0}; var ini=new Date(inclISO), n=new Date(); var a=n.getFullYear()-ini.getFullYear(); var m=n.getMonth()-ini.getMonth(); var d=n.getDate()-ini.getDate(); if(d<0){ m--; var prev=new Date(n.getFullYear(),n.getMonth(),0); d=prev.getDate()+d; } if(m<0){ a--; m=12+m; } return {anos:a, meses:m, dias:d}; }
+        function focusFirstInvalidOrTitle(step){ var scope=document.querySelector('[data-step="'+step+'"]').querySelector('[aria-invalid="true"]')||document.querySelector('[data-step="'+step+'"]'); if(scope && scope.focus) setTimeout(function(){ scope.focus(); },0); }
+        function updatePct(step){ var pct= step===1?33:(step===2?66:100); var el=document.getElementById('wiz-pct'); if(el) el.textContent=pct+'%'; ['s1','s2','s3'].forEach(function(id,i){ var e=document.getElementById(id); if(e) e.className = 'px-3 py-1 rounded-full '+(i<step?'bg-nexus-amethyst text-white':'bg-gray-200 text-gray-700'); }); }
+        function showStep(n){ var c=document.getElementById('cadastro-steps'); if(!c) return; var arr=c.querySelectorAll('[data-step]'); arr.forEach(function(se){ se.style.display = (parseInt(se.getAttribute('data-step'))===n)?'block':'none'; }); updatePct(n); c.setAttribute('data-current', String(n)); var vb=document.getElementById('wiz-voltar'); if(vb) vb.style.display = (n===1?'none':'inline-flex'); var ac=document.getElementById('wiz-avancar'); var cc=document.getElementById('wiz-concluir'); if(ac&&cc){ cc.style.display=(n===3?'inline-flex':'none'); ac.style.display=(n===3?'none':'inline-flex'); } }
+        function go(n){ var cur=parseInt(document.getElementById('cadastro-steps').getAttribute('data-current')||'1'); var nxt=cur+n; if(nxt<1||nxt>3) return; if(n>0 && !validate(cur)) return; showStep(nxt); var scope=document.querySelector('[data-step="'+nxt+'"]').querySelector('[aria-invalid="true"]')||document.querySelector('[data-step="'+nxt+'"]'); if(scope && scope.focus) setTimeout(function(){ scope.focus(); },0); }
+        function validate(step){ var ok=true; var firstInvalid=null; var scope=document.querySelector('[data-step="'+step+'"]').querySelectorAll('[data-req]'); scope.forEach(function(inp){ var v=inp.value&&inp.value.trim(); var invalid=!v; if(inp.getAttribute('data-type')==='email'){ invalid = invalid || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }
+            if(invalid){ ok=false; inp.setAttribute('aria-invalid','true'); if(!firstInvalid) firstInvalid=inp; } else { inp.removeAttribute('aria-invalid'); }
+        }); if(!ok && firstInvalid){ firstInvalid.focus(); } return ok; }
+        function previewPhoto(file){ if(!file) return; var reader=new FileReader(); reader.onload=function(ev){ var url=String(ev.target.result||''); set(draft,'pessoais.fotoDataUrl',url); var img=document.getElementById('foto-preview'); if(img){ img.src=url; } queueSave(); }; reader.readAsDataURL(file); }
+        function showToast(msg){ var t=document.createElement('div'); t.textContent=msg; t.style.position='fixed'; t.style.bottom='70px'; t.style.right='16px'; t.style.background='#1f1340'; t.style.color='#fff'; t.style.padding='8px 12px'; t.style.borderRadius='8px'; t.style.boxShadow='0 6px 20px rgba(0,0,0,0.15)'; document.body.appendChild(t); setTimeout(function(){ t.remove(); },1600); }
+
+        var html = ''+
+        '<div class="max-w-5xl mx-auto">'+
+          '<div class="mb-4">'+
+            '<div class="text-2xl font-bold">Cadastrar Militar</div>'+
+            '<div class="text-muted">Preencha os dados em três etapas</div>'+
+          '</div>'+
+          '<div class="card p-4">'+
+            '<div class="flex items-center justify-between mb-3">'+
+              '<div class="flex items-center gap-2">'+
+                '<span id="s1" class="px-3 py-1 rounded-full bg-nexus-amethyst text-white">1</span>'+
+                '<span id="s2" class="px-3 py-1 rounded-full bg-gray-200 text-gray-700">2</span>'+
+                '<span id="s3" class="px-3 py-1 rounded-full bg-gray-200 text-gray-700">3</span>'+
+              '</div>'+
+              '<div class="chip">Progresso: <span id="wiz-pct" class="ml-1">33%</span></div>'+
+            '</div>'+
+            '<div id="cadastro-steps" data-current="1">'+
+              '<div data-step="1">'+
+                '<div class="grid grid-cols-1 md:grid-cols-2 gap-3">'+
+                  '<div><label class="input-label" for="f-login">Login</label><input id="f-login" data-req data-type="email" class="input" placeholder="email ou login" /></div>'+
+                  '<div><label class="input-label" for="f-nomeg">Nome de Guerra</label><input id="f-nomeg" data-req class="input" /></div>'+
+              '<div><label class="input-label" for="f-senha">Senha Inicial</label><input id="f-senha" class="input" disabled value="" />'+
+                '<div class="text-xs text-muted">A senha inicial será preenchida com a IF (Etapa 3) e então ficará editável.</div>'+
+              '</div>'+
+                '</div>'+
+              '</div>'+
+              '<div data-step="2" style="display:none">'+
+                '<div class="grid grid-cols-1 md:grid-cols-3 gap-3">'+
+                  '<div class="flex items-center gap-3"><img id="foto-preview" src="'+(get(draft,'pessoais.fotoDataUrl')||'https://via.placeholder.com/72')+'" alt="Foto" class="rounded-full border-2 border-white shadow" style="width:72px;height:72px;object-fit:cover;" /><div><label class="btn-brand" for="f-foto">Trocar Foto</label><input id="f-foto" type="file" accept="image/*" style="display:none" data-req /></div></div>'+
+                  '<div class="md:col-span-2"><label class="input-label" for="f-nome">Nome Completo</label><input id="f-nome" data-req class="input" /></div>'+
+                '</div>'+
+                '<div class="grid grid-cols-1 md:grid-cols-4 gap-3 mt-3">'+
+                  '<div><label class="input-label" for="f-nasc">Nascimento (DD/MM/AAAA)</label><input id="f-nasc" class="input" placeholder="00/00/0000" /></div>'+
+                  '<div><label class="input-label" for="f-idade">Idade</label><input id="f-idade" class="input" disabled /></div>'+
+                  '<div><label class="input-label" for="f-rg">RG</label><input id="f-rg" data-req class="input" /></div>'+
+                  '<div><label class="input-label" for="f-cpf">CPF</label><input id="f-cpf" data-req class="input" placeholder="000.000.000-00" /></div>'+
+                '</div>'+
+                '<div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">'+
+                  '<div><label class="input-label" for="f-mae">Nome da Mãe</label><input id="f-mae" data-req class="input" /></div>'+
+                  '<div><label class="input-label" for="f-pai">Nome do Pai (opcional)</label><input id="f-pai" class="input" /></div>'+
+                '</div>'+
+                '<div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3">'+
+                  '<div><label class="input-label" for="f-fone">Telefone</label><input id="f-fone" data-req class="input" placeholder="(00) 00000-0000" /></div>'+
+                  '<div><label class="input-label" for="f-tipo">Tipo Sanguíneo</label><select id="f-tipo" class="input"><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></div>'+
+                '</div>'+
+                '<div class="grid grid-cols-1 md:grid-cols-4 gap-3 mt-3">'+
+                  '<div class="md:col-span-2"><label class="input-label" for="f-rua">Rua</label><input id="f-rua" data-req class="input" /></div>'+
+                  '<div><label class="input-label" for="f-num">Número</label><input id="f-num" data-req class="input" /></div>'+
+                  '<div><label class="input-label" for="f-cep">CEP</label><input id="f-cep" data-req class="input" placeholder="00000-000" /></div>'+
+                '</div>'+
+                '<div class="grid grid-cols-1 md:grid-cols-4 gap-3 mt-3">'+
+                  '<div class="md:col-span-2"><label class="input-label" for="f-bairro">Bairro</label><input id="f-bairro" data-req class="input" /></div>'+
+                  '<div class="md:col-span-2"><label class="input-label" for="f-cid">Cidade</label><input id="f-cid" data-req class="input" /></div>'+
+                '</div>'+
+                '<div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3">'+
+                  '<div><label class="input-label" for="f-cnh">Nº CNH</label><input id="f-cnh" data-req class="input" /></div>'+
+                  '<div><label class="input-label" for="f-cnh-cat">Categoria</label><select id="f-cnh-cat" class="input"><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>AB</option><option>AC</option><option>AD</option><option>AE</option></select></div>'+
+                  '<div><label class="input-label" for="f-cnh-val">Validade CNH (DD/MM/AAAA)</label><input id="f-cnh-val" data-req class="input" placeholder="00/00/0000" /><div id="badge-cnh" class="chip" style="display:none; margin-top:6px;">CNH vence em ≤ 60 dias</div></div>'+
+                '</div>'+
+              '</div>'+
+              '<div data-step="3" style="display:none">'+
+                '<div class="grid grid-cols-1 md:grid-cols-3 gap-3">'+
+                  '<div><label class="input-label" for="f-if">IF</label><input id="f-if" data-req class="input" placeholder="Somente números" /></div>'+
+                  '<div><label class="input-label" for="f-antig">Nº Antiguidade</label><input id="f-antig" data-req class="input" /></div>'+
+                  '<div><label class="input-label" for="f-incl">Data de Inclusão</label><input id="f-incl" class="input" placeholder="00/00/0000" /></div>'+
+                '</div>'+
+                '<div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3">'+
+                  '<div><label class="input-label" for="f-unid">Unidade</label><select id="f-unid" class="input"><option>1ª CIA</option><option>2ª CIA</option><option>3ª CIA</option><option>22º BPM - EM</option><option>Outra</option></select></div>'+
+                  '<div><label class="input-label" for="f-pel">Seção/Pelotão</label><select id="f-pel" class="input"></select></div>'+
+                  '<div><label class="input-label" for="f-gpm">GPM (quando aplicável)</label><select id="f-gpm" class="input"></select></div>'+
+                '</div>'+
+                '<div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3">'+
+                  '<div><label class="input-label" for="f-func" title="Derivada do GPM/Seção">Função Estrutural</label><select id="f-func" class="input"></select></div>'+
+                  '<div><label class="input-label" for="f-slot">Slot</label><select id="f-slot" class="input"></select></div>'+
+                  '<div><label class="input-label" for="f-cidade">Cidade de Lotação</label><input id="f-cidade" data-req class="input" /></div>'+
+                '</div>'+
+                '<div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3">'+
+                  '<div><label class="input-label" for="f-hab">Habilitação pela Força</label><select id="f-hab" class="input"><option value="">Selecione...</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>AB</option><option>AC</option><option>AD</option><option>AE</option></select></div>'+
+                  '<div><label class="input-label" for="f-ccve">Validade CCVE</label><input id="f-ccve" class="input" placeholder="00/00/0000" /><div id="badge-ccve" class="chip" style="display:none; margin-top:6px;">CCVE vence em ≤ 60 dias</div></div>'+
+                '</div>'+
+                '<div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3">'+
+                  
+                '</div>'+
+              '</div>'+
+            '</div>'+ // steps
+            '<div class="mt-4 flex items-center justify-between">'+
+              '<button id="wiz-voltar" class="btn-ghost" style="display:none">Voltar</button>'+
+              '<div class="flex gap-2">'+
+                '<button id="wiz-salvar" class="btn-ghost">Salvar Rascunho</button>'+
+                '<button id="wiz-avancar" class="btn-brand">Avançar</button>'+
+                '<button id="wiz-concluir" class="btn-brand" style="display:none">Concluir</button>'+
+              '</div>'+
+            '</div>'+
+          '</div>'+ // card
+        '</div>';
+
+        var root=document.getElementById('org-container'); if(root) root.innerHTML=html;
+        // restore values
+        function setVal(id,path){ var el=document.getElementById(id); if(!el) return; var v=get(draft,path); if(v!=null){ if(id==='f-foto'){} else if(el.tagName==='SELECT') el.value=v; else el.value=v; if(id==='f-nasc'){ var iso=v; if(iso){ var dt=new Date(iso); var br = String(dt.getDate()).padStart(2,'0')+'/'+String(dt.getMonth()+1).padStart(2,'0')+'/'+dt.getFullYear(); document.getElementById('f-nasc').value=br; document.getElementById('f-idade').value=calcIdade(iso); } } } }
+        setVal('f-login','usuario.login'); setVal('f-nomeg','usuario.nomeGuerra'); setVal('f-senha','usuario.senhaInicial');
+        setVal('f-nome','pessoais.nomeCompleto'); setVal('f-rg','pessoais.rg'); setVal('f-cpf','pessoais.cpf');
+        setVal('f-mae','pessoais.nomeMae'); setVal('f-pai','pessoais.nomePai'); setVal('f-fone','pessoais.telefone');
+        setVal('f-rua','pessoais.endereco.rua'); setVal('f-num','pessoais.endereco.numero'); setVal('f-bairro','pessoais.endereco.bairro'); setVal('f-cid','pessoais.endereco.cidade'); setVal('f-cep','pessoais.endereco.cep');
+        setVal('f-cnh','pessoais.cnh.numero'); setVal('f-cnh-cat','pessoais.cnh.categoria');
+        setVal('f-tipo','pessoais.tipoSanguineo');
+        setVal('f-nasc','pessoais.dataNascimentoISO'); setVal('f-idade','pessoais.idadeCalc');
+        setVal('f-if','funcionais.if'); setVal('f-antig','funcionais.numAntiguidade'); setVal('f-incl','funcionais.dataInclusaoISO');
+        setVal('f-unid','funcionais.unidade'); setVal('f-pel','funcionais.pelotao'); setVal('f-gpm','funcionais.gpm');
+        setVal('f-hab','funcionais.habilitacaoForca');
+        setVal('f-func','funcionais.funcaoEstrutural'); setVal('f-cidade','funcionais.cidadeLotacao'); setVal('f-posto','funcionais.posto');
+
+        // events
+        document.getElementById('wiz-voltar').onclick=function(){ go(-1); toggleActions(); };
+        document.getElementById('wiz-avancar').onclick=function(){ go(1); toggleActions(); };
+        document.getElementById('wiz-salvar').onclick=function(){ saveDraft(); };
+        document.getElementById('wiz-concluir').onclick=function(){
+          // Reserva de slot automática por antiguidade
+          try{
+            var lot = JSON.parse(localStorage.getItem('nexus:lotacoes')||'{}');
+            var un = document.getElementById('f-unid').value;
+            var pel = document.getElementById('f-pel').value;
+            var func = document.getElementById('f-func').value; // derivado
+            var grad = document.getElementById('f-posto').value; // posto/graduação do militar
+            var antig = (document.getElementById('f-antig').value||'').replace(/\D/g,'');
+            var id = get(draft,'funcionais.if')||get(draft,'usuario.login')||String(Date.now());
+            var nome = get(draft,'usuario.nomeGuerra')||get(draft,'pessoais.nomeCompleto')||'—';
+            var foto = get(draft,'pessoais.fotoDataUrl')||'';
+            var prefix = un+'::'+pel+'::'+func+'::'+grad+'::';
+            var occs = [];
+            Object.keys(lot).forEach(function(k){ if(k.indexOf(prefix)===0){ occs.push(lot[k]); }});
+            var newOcc = { militarId:id, nome:nome, foto:foto, postoGraduacao:grad, numAntiguidade:antig };
+            occs.push(newOcc);
+            occs.sort(function(a,b){ var na=parseInt((a.numAntiguidade||'').replace(/\D/g,''))||999999; var nb=parseInt((b.numAntiguidade||'').replace(/\D/g,''))||999999; return na-nb; });
+            var pos = occs.findIndex(function(o){ return String(o.militarId)===String(newOcc.militarId); }) + 1;
+            if(pos<1) pos = occs.length;
+            var slotKey = prefix+'pos'+pos;
+            lot[slotKey] = newOcc;
+            localStorage.setItem('nexus:lotacoes', JSON.stringify(lot));
+          }catch(e){}
+          saveDraft(); showToast('Cadastro concluído');
+        };
+        function toggleActions(){ var cur=parseInt(document.getElementById('cadastro-steps').getAttribute('data-current')); document.getElementById('wiz-concluir').style.display = (cur===3)?'inline-flex':'none'; document.getElementById('wiz-avancar').style.display = (cur===3)?'none':'inline-flex'; var vb=document.getElementById('wiz-voltar'); if(vb) vb.style.display=(cur===1?'none':'inline-flex'); }
+        toggleActions();
+
+        // input change delegation
+        document.getElementById('cadastro-steps').addEventListener('input', function(e){ var t=e.target; var id=t.id; var val=t.value; if(id==='f-nasc'){ t.value=maskDateBR(val); var iso=toISO(t.value); set(draft,'pessoais.dataNascimentoISO',iso); set(draft,'pessoais.idadeCalc',calcIdade(iso)); var ageEl=document.getElementById('f-idade'); if(ageEl) ageEl.value = String(calcIdade(iso)); queueSave(); return; }
+          if(id==='f-foto' && t.files && t.files[0]){ previewPhoto(t.files[0]); return; }
+          if(id==='f-if'){ if(!get(draft,'usuario.senhaInicial')){ set(draft,'usuario.senhaInicial', val); var s=document.getElementById('f-senha'); s.value=val; s.disabled=false; } set(draft,'funcionais.if',val); queueSave(); return; }
+          if(id==='f-cpf'){ t.value=maskCPF(val); }
+          if(id==='f-cep'){ t.value=maskCEP(val); }
+          if(id==='f-fone'){ t.value=maskTelefone(val); }
+          if(id==='f-cnh-val'){ t.value=maskDateBR(val); var isoCNH=toISO(t.value); set(draft,'pessoais.cnh.validadeISO', isoCNH); var b=document.getElementById('badge-cnh'); if(b){ b.style.display = (faltamDias(isoCNH)<=60?'inline-flex':'none'); } queueSave(); return; }
+          if(id==='f-incl'){ t.value=maskDateBR(val); var inclISO=toISO(t.value); set(draft,'funcionais.dataInclusaoISO', inclISO); var ts=calcTempoServico(inclISO); set(draft,'funcionais.tempoServicoCalc', ts); queueSave(); return; }
+          if(id==='f-ccve'){ t.value=maskDateBR(val); var iso=toISO(t.value); set(draft,'funcionais.ccveValidadeISO', iso); var b=document.getElementById('badge-ccve'); if(b){ b.style.display = (faltamDias(iso)<=60?'inline-flex':'none'); } queueSave(); return; }
+          var map={ 'f-login':'usuario.login','f-nomeg':'usuario.nomeGuerra','f-senha':'usuario.senhaInicial','f-nome':'pessoais.nomeCompleto','f-rg':'pessoais.rg','f-cpf':'pessoais.cpf','f-mae':'pessoais.nomeMae','f-pai':'pessoais.nomePai','f-fone':'pessoais.telefone','f-rua':'pessoais.endereco.rua','f-num':'pessoais.endereco.numero','f-bairro':'pessoais.endereco.bairro','f-cid':'pessoais.endereco.cidade','f-cep':'pessoais.endereco.cep','f-cnh':'pessoais.cnh.numero','f-cnh-cat':'pessoais.cnh.categoria','f-tipo':'pessoais.tipoSanguineo','f-posto':'funcionais.posto','f-antig':'funcionais.numAntiguidade','f-unid':'funcionais.unidade','f-pel':'funcionais.pelotao','f-gpm':'funcionais.gpm','f-func':'funcionais.funcaoEstrutural','f-grad':'funcionais.graduacaoSlot','f-cidade':'funcionais.cidadeLotacao'};
+          var path=map[id]; if(path){ set(draft,path,val); queueSave(); }
+          if(id==='f-hab'){ set(draft,'funcionais.habilitacaoForca', val); queueSave(); return; }
+        });
+
+        // Encadeamento de lotação (1ª CIA)
+        var cfgCIA = (function(){
+          function slots(n,grad){ var a=[]; for(var i=1;i<=n;i++){ a.push({grad:grad, idx:i}); } return a; }
+          return { nome:'1ª CIA',
+            secao:[ {nome:'Escalante', slots:slots(1,'2º Sgt PM').concat(slots(1,'Sd PM'))}, {nome:'C1', slots:slots(1,'2º Sgt PM').concat(slots(1,'Sd PM'))}, {nome:'C3', slots:slots(1,'2º Sgt PM').concat(slots(1,'Sd PM'))}, {nome:'C4', slots:slots(1,'2º Sgt PM').concat(slots(1,'Sd PM'))} ],
+            pels:[
+              { nome:'1º Pel — Sede', gpm:[ {nome:'Comandante do Pelotão', slots:slots(1,'1º Ten PM')}, {nome:'1º GPM — Sede', slots:slots(1,'1º Sgt PM').concat(slots(2,'2º Sgt PM')).concat(slots(6,'Sd PM'))}, {nome:'2º GPM — Sede', slots:slots(1,'1º Sgt PM').concat(slots(2,'2º Sgt PM')).concat(slots(7,'Sd PM'))}, {nome:'3º GPM — Sede', slots:slots(1,'1º Sgt PM').concat(slots(2,'2º Sgt PM')).concat(slots(7,'Sd PM'))}, {nome:'4º GPM — Sede — Motos', slots:slots(1,'1º Sgt PM').concat(slots(2,'2º Sgt PM')).concat(slots(8,'Sd PM'))} ]},
+              { nome:'2º Pel — Sede', gpm:[ {nome:'Comandante do Pelotão', slots:slots(1,'1º Ten PM')}, {nome:'1º GPM — Sede', slots:slots(1,'1º Sgt PM').concat(slots(2,'2º Sgt PM')).concat(slots(6,'Sd PM'))}, {nome:'2º GPM — Sede', slots:slots(1,'1º Sgt PM').concat(slots(2,'2º Sgt PM')).concat(slots(7,'Sd PM'))}, {nome:'3º GPM — Sede', slots:slots(1,'1º Sgt PM').concat(slots(1,'2º Sgt PM')).concat(slots(7,'Sd PM'))}, {nome:'4º GPM — Sede', slots:slots(1,'1º Sgt PM').concat(slots(1,'2º Sgt PM')).concat(slots(1,'3º Sgt PM')).concat(slots(6,'Sd PM'))} ]},
+              { nome:'3º Pel — Santa Clara do Sul', gpm:[ {nome:'Comandante do Pelotão', slots:slots(1,'1º Ten PM')}, {nome:'1º GPM — Sede', slots:slots(1,'1º Sgt PM').concat(slots(1,'2º Sgt PM')).concat(slots(8,'Sd PM'))}, {nome:'2º GPM — Canudos do Vale', slots:slots(1,'1º Sgt PM').concat(slots(2,'2º Sgt PM')).concat(slots(5,'Sd PM'))}, {nome:'3º GPM — Forquetinha', slots:slots(2,'2º Sgt PM').concat(slots(5,'Sd PM'))}, {nome:'4º GPM — Sério', slots:slots(1,'1º Sgt PM').concat(slots(1,'2º Sgt PM')).concat(slots(5,'Sd PM'))} ]},
+              { nome:'4º Pel — Cruzeiro do Sul', gpm:[ {nome:'Comandante do Pelotão', slots:slots(1,'1º Ten PM')}, {nome:'1º GPM — Sede', slots:slots(1,'1º Sgt PM').concat(slots(1,'2º Sgt PM')).concat(slots(5,'Sd PM'))}, {nome:'2º GPM — Sede', slots:slots(1,'2º Sgt PM').concat(slots(4,'Sd PM'))} ]},
+              { nome:'5º Pel — Força Tática (Sede)', gpm:[ {nome:'Comandante da Força Tática', slots:slots(1,'1º Ten PM')}, {nome:'1º GPM — Sede', slots:slots(1,'1º Sgt PM').concat(slots(2,'2º Sgt PM')).concat(slots(5,'Sd PM'))}, {nome:'2º GPM — Sede', slots:slots(1,'1º Sgt PM').concat(slots(2,'2º Sgt PM')).concat(slots(4,'Sd PM'))}, {nome:'3º GPM — Sede', slots:slots(1,'1º Sgt PM').concat(slots(2,'2º Sgt PM')).concat(slots(5,'Sd PM'))}, {nome:'4º GPM — Sede', slots:slots(1,'1º Sgt PM').concat(slots(2,'2º Sgt PM')).concat(slots(5,'Sd PM'))} ]}
+            ]
+          };
+        })();
+
+        function fillPelotao(){ var un=document.getElementById('f-unid').value; var pel=document.getElementById('f-pel'); pel.innerHTML=''; if(un==='1ª CIA'){ var opts=['Seção de Comando'].concat(cfgCIA.pels.map(function(p){return p.nome;})); opts.forEach(function(o){ var op=document.createElement('option'); op.textContent=o; pel.appendChild(op); }); } }
+        function fillGpm(){ var un=document.getElementById('f-unid').value; var pel=document.getElementById('f-pel').value; var gpm=document.getElementById('f-gpm'); gpm.innerHTML=''; if(un==='1ª CIA'){ if(pel==='Seção de Comando'){ var op=document.createElement('option'); op.textContent='—'; op.value='-'; gpm.appendChild(op); } else { var p=cfgCIA.pels.find(function(x){return x.nome===pel;}); if(p){ p.gpm.forEach(function(g){ var op=document.createElement('option'); op.textContent=g.nome; gpm.appendChild(op); }); } } } }
+        function fillFunc(){ var pel=document.getElementById('f-pel').value; var g=document.getElementById('f-gpm').value; var f=document.getElementById('f-func'); f.innerHTML=''; var names=[]; if(pel==='Seção de Comando'){ names = cfgCIA.secao.map(function(s){return s.nome;}); } else { names=[g]; } names.forEach(function(n){ var op=document.createElement('option'); op.textContent=n; f.appendChild(op); }); }
+        function availableSlots(){ var un=document.getElementById('f-unid').value; var pel=document.getElementById('f-pel').value; var g=document.getElementById('f-gpm').value; var posto=document.getElementById('f-posto').value; var func=document.getElementById('f-func').value; var list=[]; if(un!=='1ª CIA') return list; if(pel==='Seção de Comando'){ var sec=cfgCIA.secao.find(function(s){return s.nome===func;}); if(sec){ sec.slots.forEach(function(s){ if(s.grad===posto) list.push({key:un+'::'+pel+'::'+func+'::'+s.grad+'::pos'+s.idx, label:'Posição '+s.idx}); }); } } else { var p=cfgCIA.pels.find(function(x){return x.nome===pel;}); if(p){ var gg=p.gpm.find(function(x){return x.nome===func;}); if(gg){ gg.slots.forEach(function(s){ if(s.grad===posto) list.push({key:un+'::'+pel+'::'+func+'::'+s.grad+'::pos'+s.idx, label:'Posição '+s.idx}); }); } } }
+          try{ var lot=JSON.parse(localStorage.getItem('nexus:lotacoes')||'{}'); list=list.filter(function(it){ return !lot[it.key]; }); }catch(e){}
+          return list;
+        }
+        function fillSlots(){ var sel=document.getElementById('f-slot'); sel.innerHTML=''; availableSlots().forEach(function(s){ var op=document.createElement('option'); op.value=s.key; op.textContent=s.label; sel.appendChild(op); }); }
+
+        fillPelotao(); fillGpm(); fillFunc(); fillSlots();
+        document.getElementById('f-unid').addEventListener('change', function(){ fillPelotao(); fillGpm(); fillFunc(); fillSlots(); });
+        document.getElementById('f-pel').addEventListener('change', function(){ fillGpm(); fillFunc(); fillSlots(); });
+        document.getElementById('f-gpm').addEventListener('change', function(){ fillFunc(); fillSlots(); });
+        document.getElementById('f-posto').addEventListener('change', function(){ fillSlots(); });
+
+        // step init
+        showStep(1);
+        focusFirstInvalidOrTitle(1);
+        // blur to apply masks and derived values
+        ['f-cpf','f-cep','f-fone','f-cnh-val','f-incl','f-nasc'].forEach(function(id){ var el=document.getElementById(id); if(!el) return; el.addEventListener('blur', function(){ var e=new Event('input'); el.dispatchEvent(e); }); });
+      }
+      function router(){
+        if (location.hash && location.hash.indexOf('#batalhao')===0) {
+          renderBatalhao();
+        } else if (location.hash && location.hash.indexOf('#cia-1')===0) {
+          renderCia1();
+        } else if (location.hash && location.hash.indexOf('#cadastro-militar')===0) {
+          renderCadastroMilitar();
+        } else {
+          renderOrg();
+          addCardHandlers();
+        }
+      }
+      function attachCommon(){
+        var btnLogout = document.getElementById('btn-logout');
+        if (btnLogout) btnLogout.addEventListener('click', function(){ try{ localStorage.setItem('nexus_logged_in','false'); }catch(e){} window.location.href='login.html'; });
+        var navOrg = document.getElementById('nav-organograma');
+        if (navOrg) navOrg.addEventListener('click', function(){ window.location.href='index.html'; });
+        var navCad = document.getElementById('nav-cadastrar-militar');
+        if (navCad) navCad.addEventListener('click', function(){ window.location.hash = '#cadastro-militar'; renderCadastroMilitar(); });
+        var btnToggle = document.getElementById('sidebar-toggle');
+        if (btnToggle) btnToggle.addEventListener('click', function(){
+          var sb = document.getElementById('sidebar'); if(!sb) return;
+          var collapsed = sb.getAttribute('data-collapsed')==='true';
+          if (collapsed){ sb.setAttribute('data-collapsed','false'); sb.style.width='18rem'; Array.prototype.forEach.call(document.querySelectorAll('#sidebar .label'), function(s){ s.style.display=''; }); this.textContent='<>'; }
+          else { sb.setAttribute('data-collapsed','true'); sb.style.width='5rem'; Array.prototype.forEach.call(document.querySelectorAll('#sidebar .label'), function(s){ s.style.display='none'; }); this.textContent='>'; }
+        });
+      }
+      // Fallback se PyScript não carregar
+      setTimeout(function(){
+        if (!window.pyodide && !window.pyscript) {
+          try { document.title = 'Organograma - 22º BPM | Nexus'; } catch(e){}
+          renderOrg();
+          addCardHandlers();
+          attachCommon();
+        }
+      }, 1200);
+    })();
+  </script>
+
+  <py-script src="app.py"></py-script>
+</body>
+</html>
